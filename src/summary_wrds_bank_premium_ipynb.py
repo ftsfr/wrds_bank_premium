@@ -24,6 +24,7 @@ sys.path.insert(1, "./src/")
 
 import pandas as pd
 import matplotlib.pyplot as plt
+import pyarrow.parquet as pq
 import chartbook
 
 BASE_DIR = chartbook.env.get_project_root()
@@ -49,11 +50,13 @@ tables = [
 table_info = []
 for table in tables:
     try:
-        df = pd.read_parquet(DATA_DIR / f"{table}.parquet")
+        # Read the metadata only: the tables are large
+        parquet_file = pq.ParquetFile(DATA_DIR / f"{table}.parquet")
+        columns = [c for c in parquet_file.schema_arrow.names if not c.startswith("__index")]
         table_info.append({
             "Table": table,
-            "Rows": len(df),
-            "Columns": len(df.columns)
+            "Rows": parquet_file.metadata.num_rows,
+            "Columns": len(columns)
         })
     except FileNotFoundError:
         table_info.append({
@@ -71,14 +74,18 @@ print(info_df.to_string(index=False))
 """
 
 # %%
-call_research = pd.read_parquet(DATA_DIR / "wrds_call_research.parquet")
-print(f"Shape: {call_research.shape}")
+call_research = pd.read_parquet(
+    DATA_DIR / "wrds_call_research.parquet", columns=["rssd9001", "date"]
+)
 print(f"Date range: {call_research['date'].min()} to {call_research['date'].max()}")
-print(f"Unique banks (rssd9001): {call_research['rssd9001'].nunique()}")
+print(f"Unique filers (rssd9001): {call_research['rssd9001'].nunique()}")
 
 # %%
 """
-## Bank Coverage Over Time
+## Coverage Over Time
+
+All filers of the raw table, which also include branches of foreign banks, Edge corporations
+and savings institutions.
 """
 
 # %%
@@ -90,8 +97,8 @@ banks_per_year = call_research.groupby("year")["rssd9001"].nunique()
 fig, ax = plt.subplots(figsize=(12, 5))
 banks_per_year.plot(kind="bar", ax=ax, color="steelblue")
 ax.set_xlabel("Year")
-ax.set_ylabel("Number of Banks")
-ax.set_title("Bank Coverage Over Time")
+ax.set_ylabel("Number of Filers")
+ax.set_title("Filers in wrds_call_research Over Time")
 plt.xticks(rotation=45)
 plt.tight_layout()
 plt.show()
@@ -117,13 +124,17 @@ idrssd_lei = pd.read_parquet(DATA_DIR / "idrssd_to_lei.parquet")
 print(f"Total RSSD-LEI mappings: {len(idrssd_lei)}")
 print(f"Unique RSSD IDs: {idrssd_lei['id_rssd'].nunique()}")
 
-lei_main = pd.read_parquet(DATA_DIR / "lei_main.parquet")
+lei_main = pd.read_parquet(
+    DATA_DIR / "lei_main.parquet", columns=["lei"], dtype_backend="pyarrow"
+)
 print(f"\nLEI Main records: {len(lei_main)}")
 print(f"Unique LEIs: {lei_main['lei'].nunique()}")
 
 # %%
 """
 ## FTSFR Dataset - Bank Total Assets
+
+U.S. commercial banks only (see README.md).
 """
 
 # %%

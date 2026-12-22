@@ -22,7 +22,7 @@ publishable = true
 
 [dataframes.ftsfr_bank_total_assets]
 name = "ftsfr_bank_total_assets"
-description = "Bank total assets time series from call reports"
+description = "Total assets of U.S. commercial banks from call reports"
 sources = [
     "WRDS Bank Regulatory Premium",
 ]
@@ -55,15 +55,17 @@ date_col = "ds"
 docs = """
 ## Bank Total Assets
 
-Time series of bank total assets from WRDS Call Report Research data.
+Quarterly total assets of U.S. commercial banks from WRDS Call Report Research data.
+Branches of foreign banks, Edge corporations, savings institutions and other non-commercial
+filers of that table are left out, and so are rows with zero total assets. See README.md.
 
 ### Columns
 
 | Column | Description |
 |--------|-------------|
-| unique_id | Bank RSSD ID |
+| unique_id | Bank RSSD ID, written as text with a decimal, e.g. 852218.0 |
 | ds | Date |
-| y | Total assets (bhck2170, in thousands) |
+| y | Consolidated total assets of the bank, not of its holding company (WRDS variable `assets`, Call Report item 2170, in thousands) |
 
 ### Source Tables
 
@@ -122,9 +124,11 @@ Quarterly total assets aggregated by bank size quartile. Each quartile contains 
 
 ### Notes
 
-- Banks are sorted by initial total assets (first observation)
+- Each quarter, the banks of that quarter are ranked by their total assets in that quarter (ties by RSSD ID), so membership changes over time
 - Equal-weight: simple mean of total assets within each quartile
 - Q1 = smallest banks, Q4 = largest banks
+- Commercial banks only, see ftsfr_bank_total_assets
+- This repository's own construction, not a series of Drechsler, Savov, and Schnabl (2017)
 """
 
 [dataframes.ftsfr_bank_total_assets_vw_quartile]
@@ -162,7 +166,7 @@ date_col = "ds"
 docs = """
 ## Bank Total Assets by Size Quartile (Value-Weight)
 
-Quarterly total assets aggregated by bank size quartile. Each quartile contains 25% of total banking assets.
+Quarterly total assets aggregated by bank size quartile. Each quartile contains about 25% of commercial bank assets.
 
 ### Columns
 
@@ -174,15 +178,18 @@ Quarterly total assets aggregated by bank size quartile. Each quartile contains 
 
 ### Notes
 
-- Banks are sorted by initial total assets (first observation)
-- Value-weight: asset-weighted mean of total assets within each quartile
+- Each quarter, the banks of that quarter are ranked by their total assets in that quarter (ties by RSSD ID), so membership changes over time
+- Value-weight: mean of total assets within each quartile, weighted by total assets in the same quarter
+- A bank that straddles a 25% boundary goes to the higher quartile: the average shares of Q1 to Q4 are 24.9%, 24.5%, 23.0% and 27.5%
 - Q1 = smallest banks (by cumulative assets), Q4 = largest banks
-- Shows where system-wide assets concentrate
+- Shows where system-wide assets concentrate. Q3 and Q4 hold few banks, so they jump when one bank changes quartile or merges
+- Commercial banks only, see ftsfr_bank_total_assets
+- This repository's own construction, not a series of Drechsler, Savov, and Schnabl (2017)
 """
 
 [charts.bank_total_assets_ew_quartile]
 name = "Bank Total Assets by Size Quartile (Equal-Weight)"
-description = "Average bank total assets by initial size quartile. Each quartile contains 25% of banks by count."
+description = "Average bank total assets by size quartile, ranked each quarter. Each quartile contains 25% of banks by count."
 dataframe = "ftsfr_bank_total_assets_ew_quartile"
 path = "./_output/bank_total_assets_ew_quartile.html"
 tags = [
@@ -192,12 +199,12 @@ tags = [
     "aggregated",
 ]
 publications = [
-    "Drechsler, Savov, and Schnabl (2017) - The Deposits Channel of Monetary Policy",
+    "Same source data (Call Reports) as Drechsler, Savov, and Schnabl (2017) - The Deposits Channel of Monetary Policy",
 ]
 docs = """
 ## Bank Total Assets by Size Quartile (Equal-Weight)
 
-Average bank total assets by initial size quartile. Each quartile contains 25% of banks by count. Banks are sorted by their initial total assets (first observation) and tracked over time.
+Average total assets of U.S. commercial banks by size quartile. Each quartile contains 25% of banks by count. Banks are ranked again each quarter by their total assets in that quarter.
 
 ### Quartiles
 
@@ -212,12 +219,12 @@ WRDS Bank Regulatory Premium database
 
 ### Reference
 
-Drechsler, Savov, and Schnabl (2017)
+Uses the same source data as Drechsler, Savov, and Schnabl (2017): the Call Reports of U.S. commercial banks. The paper has no such chart.
 """
 
 [charts.bank_total_assets_vw_quartile]
 name = "Bank Total Assets by Size Quartile (Value-Weight)"
-description = "Asset-weighted average by size quartile. Each quartile contains 25% of total banking assets."
+description = "Asset-weighted average by size quartile. Each quartile contains about 25% of commercial bank assets."
 dataframe = "ftsfr_bank_total_assets_vw_quartile"
 path = "./_output/bank_total_assets_vw_quartile.html"
 tags = [
@@ -227,12 +234,12 @@ tags = [
     "aggregated",
 ]
 publications = [
-    "Drechsler, Savov, and Schnabl (2017) - The Deposits Channel of Monetary Policy",
+    "Same source data (Call Reports) as Drechsler, Savov, and Schnabl (2017) - The Deposits Channel of Monetary Policy",
 ]
 docs = """
 ## Bank Total Assets by Size Quartile (Value-Weight)
 
-Asset-weighted average by size quartile. Each quartile contains 25% of total banking assets. Banks are sorted by their initial total assets (first observation) and tracked over time.
+Asset-weighted average by size quartile. Each quartile contains about 25% of commercial bank assets. Banks are ranked again each quarter by their total assets in that quarter.
 
 ### Quartiles
 
@@ -247,5 +254,5 @@ WRDS Bank Regulatory Premium database
 
 ### Reference
 
-Drechsler, Savov, and Schnabl (2017)
+Uses the same source data as Drechsler, Savov, and Schnabl (2017): the Call Reports of U.S. commercial banks. The paper has no such chart.
 """

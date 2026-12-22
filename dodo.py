@@ -81,6 +81,7 @@ def task_format():
         "actions": ["python src/create_ftsfr_datasets.py"],
         "file_dep": [
             "src/create_ftsfr_datasets.py",
+            "src/commercial_banks.py",
             DATA_DIR / "wrds_call_research.parquet",
         ],
         "targets": [DATA_DIR / "ftsfr_bank_total_assets.parquet"],

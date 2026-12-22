@@ -9,6 +9,7 @@ jupyter
 jupyterlab
 notebook
 ipynb-py-convert
+jupytext
 myst-nb
 sphinx==7.3.7
 sphinx-book-theme==1.1.3

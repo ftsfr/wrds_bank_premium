@@ -5,7 +5,9 @@ Two aggregation methods:
 1. Equal-weight quartiles (by bank count): Each quartile contains ~25% of banks
 2. Value-weight quartiles (by total assets): Each quartile contains ~25% of total banking assets
 
-Banks are sorted by their initial total assets (first observation) and tracked over time.
+Every quarter, the banks of that quarter are ranked by their total assets in that quarter
+(ties by RSSD ID), so the membership of a quartile changes over time. These series are this
+repository's own construction. They are not in Drechsler, Savov and Schnabl (2017).
 """
 
 import sys
@@ -18,50 +20,74 @@ import chartbook
 BASE_DIR = chartbook.env.get_project_root()
 DATA_DIR = BASE_DIR / "_data"
 
+EW_LABELS = ["Q1_small_ew", "Q2_ew", "Q3_ew", "Q4_large_ew"]
+VW_LABELS = ["Q1_small_vw", "Q2_vw", "Q3_vw", "Q4_large_vw"]
 
-def assign_ew_quartiles(df_initial: pd.DataFrame) -> pd.DataFrame:
-    """
-    Assign banks to equal-weight quartiles based on initial assets.
-    Each quartile contains ~25% of banks by count.
-    """
-    df_sorted = df_initial.sort_values("initial_assets").reset_index(drop=True)
 
-    # Assign quartile based on rank
-    df_sorted["quartile"] = pd.qcut(
-        df_sorted["initial_assets"].rank(method="first"),
-        q=4,
-        labels=["Q1_small_ew", "Q2_ew", "Q3_ew", "Q4_large_ew"]
+def sort_by_size(df: pd.DataFrame) -> pd.DataFrame:
+    """Sort by quarter, then from the smallest to the largest bank, ties by RSSD ID."""
+    return (
+        df.assign(rssd=df["unique_id"].astype(float))
+        .sort_values(["ds", "y", "rssd"])
+        .drop(columns="rssd")
+        .reset_index(drop=True)
     )
 
-    return df_sorted[["unique_id", "quartile"]]
 
-
-def assign_vw_quartiles(df_initial: pd.DataFrame) -> pd.DataFrame:
+def assign_ew_quartiles(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Assign banks to value-weight quartiles based on initial assets.
-    Each quartile contains ~25% of total banking assets.
+    Assign the banks of each quarter to four groups with the same number of banks
+    (the sizes differ by one at most).
     """
-    df_sorted = df_initial.sort_values("initial_assets").reset_index(drop=True)
+    df = sort_by_size(df)
+    by_quarter = df.groupby("ds")["y"]
+    position = by_quarter.cumcount() * 4 // by_quarter.transform("size")
+    df["quartile"] = pd.Categorical.from_codes(position, EW_LABELS, ordered=True)
+    return df
 
-    # Calculate cumulative share of total assets
-    total_assets = df_sorted["initial_assets"].sum()
-    df_sorted["cum_assets"] = df_sorted["initial_assets"].cumsum()
-    df_sorted["cum_share"] = df_sorted["cum_assets"] / total_assets
 
-    # Assign quartiles based on cumulative asset share
-    def get_vw_quartile(cum_share):
-        if cum_share <= 0.25:
-            return "Q1_small_vw"
-        elif cum_share <= 0.50:
-            return "Q2_vw"
-        elif cum_share <= 0.75:
-            return "Q3_vw"
-        else:
-            return "Q4_large_vw"
+def assign_vw_quartiles(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Assign the banks of each quarter to four groups with ~25% of that quarter's assets.
 
-    df_sorted["quartile"] = df_sorted["cum_share"].apply(get_vw_quartile)
+    The share is cumulated from the smallest bank. A bank that straddles a boundary goes to
+    the higher quartile, so the shares are not exactly 25% and Q4 holds the most.
+    """
+    df = sort_by_size(df)
+    by_quarter = df.groupby("ds")["y"]
+    cum_share = by_quarter.cumsum() / by_quarter.transform("sum")
+    df["quartile"] = np.select(
+        [cum_share <= 0.25, cum_share <= 0.50, cum_share <= 0.75],
+        VW_LABELS[:3],
+        default=VW_LABELS[3],
+    )
+    return df
 
-    return df_sorted[["unique_id", "quartile"]]
+
+def aggregate_ew(df: pd.DataFrame) -> pd.DataFrame:
+    """Mean total assets per equal-weight quartile and quarter."""
+    df_agg = (
+        assign_ew_quartiles(df)
+        .groupby(["ds", "quartile"], observed=True)["y"]
+        .mean()
+        .reset_index()
+        .rename(columns={"quartile": "unique_id"})
+    )
+    return df_agg.sort_values(["unique_id", "ds"]).reset_index(drop=True)
+
+
+def aggregate_vw(df: pd.DataFrame) -> pd.DataFrame:
+    """Mean total assets per value-weight quartile, weighted by the same quarter's assets."""
+    df = assign_vw_quartiles(df)
+    df["y_squared"] = df["y"] ** 2
+    sums = df.groupby(["ds", "quartile"])[["y", "y_squared"]].sum()
+    df_agg = (
+        (sums["y_squared"] / sums["y"])
+        .astype("float64")
+        .reset_index(name="y")
+        .rename(columns={"quartile": "unique_id"})
+    )
+    return df_agg.sort_values(["unique_id", "ds"]).reset_index(drop=True)
 
 
 def create_aggregated_assets():
@@ -70,73 +96,14 @@ def create_aggregated_assets():
     # Load FTSFR formatted data
     print("Loading WRDS bank total assets data...")
     df = pd.read_parquet(DATA_DIR / "ftsfr_bank_total_assets.parquet")
+    print(f"Total observations: {len(df)}")
+    print(f"Unique banks: {df['unique_id'].nunique()}")
 
-    # Filter out invalid values
-    df_clean = df[df["y"] > 0].copy()
-    df_clean = df_clean.dropna(subset=["y"])
-
-    print(f"Total observations: {len(df_clean)}")
-    print(f"Unique banks: {df_clean['unique_id'].nunique()}")
-
-    # Get initial assets for each bank (first observation)
-    df_initial = (
-        df_clean.sort_values("ds")
-        .groupby("unique_id")
-        .first()
-        .reset_index()[["unique_id", "y"]]
-        .rename(columns={"y": "initial_assets"})
-    )
-
-    print(f"Banks with initial assets: {len(df_initial)}")
-
-    # Create EW quartile assignments
-    ew_quartiles = assign_ew_quartiles(df_initial)
-
-    # Create VW quartile assignments
-    vw_quartiles = assign_vw_quartiles(df_initial)
-
-    # Print quartile distribution
-    print("\nEqual-weight quartile distribution (by bank count):")
-    print(ew_quartiles["quartile"].value_counts().sort_index())
-
-    print("\nValue-weight quartile distribution (by bank count):")
-    print(vw_quartiles["quartile"].value_counts().sort_index())
-
-    # --- Equal-weight aggregation ---
-    df_ew = df_clean.merge(ew_quartiles, on="unique_id")
-
-    # Calculate mean total assets per quartile per date (equal-weight)
-    df_ew_agg = (
-        df_ew.groupby(["ds", "quartile"])
-        .agg({"y": "mean"})
-        .reset_index()
-    )
-
-    df_ew_agg = df_ew_agg.rename(columns={"quartile": "unique_id"})
-    df_ew_agg = df_ew_agg.sort_values(["unique_id", "ds"]).reset_index(drop=True)
-
+    df_ew_agg = aggregate_ew(df)
     print(f"\nEW aggregated dataset: {len(df_ew_agg)} rows")
     print(f"Unique quartiles: {df_ew_agg['unique_id'].unique().tolist()}")
 
-    # --- Value-weight aggregation ---
-    df_vw = df_clean.merge(vw_quartiles, on="unique_id")
-
-    # Calculate asset-weighted mean total assets per quartile per date
-    # Need to merge back initial_assets for weighting
-    df_vw = df_vw.merge(df_initial, on="unique_id")
-
-    def weighted_mean(group):
-        return np.average(group["y"], weights=group["initial_assets"])
-
-    df_vw_agg = (
-        df_vw.groupby(["ds", "quartile"])
-        .apply(weighted_mean, include_groups=False)
-        .reset_index(name="y")
-    )
-
-    df_vw_agg = df_vw_agg.rename(columns={"quartile": "unique_id"})
-    df_vw_agg = df_vw_agg.sort_values(["unique_id", "ds"]).reset_index(drop=True)
-
+    df_vw_agg = aggregate_vw(df)
     print(f"\nVW aggregated dataset: {len(df_vw_agg)} rows")
     print(f"Unique quartiles: {df_vw_agg['unique_id'].unique().tolist()}")
 
