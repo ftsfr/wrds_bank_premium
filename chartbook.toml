@@ -9,16 +9,16 @@ copyright = "2025"
 os_compatibility = [
     "Windows/Linux/MacOS (WRDS required)",
 ]
-requires_chartbook = ">=0.6.0"
+requires_chartbook = ">=0.7.1.dev0"
 
 [scripts]
-build = "doit"
+build = "uv run doit"
 
 [notebooks.summary_wrds_bank_premium]
 name = "summary_wrds_bank_premium"
 description = "Summary of WRDS Bank Regulatory Premium tables"
 path = "_output/summary_wrds_bank_premium_ipynb.ipynb"
-publishable = true
+publish = true
 
 [dataframes.ftsfr_bank_total_assets]
 name = "ftsfr_bank_total_assets"
@@ -190,7 +190,7 @@ Quarterly total assets aggregated by bank size quartile. Each quartile contains 
 [charts.bank_total_assets_ew_quartile]
 name = "Bank Total Assets by Size Quartile (Equal-Weight)"
 description = "Average bank total assets by size quartile, ranked each quarter. Each quartile contains 25% of banks by count."
-dataframe = "ftsfr_bank_total_assets_ew_quartile"
+depends_on = ["dataframe/ftsfr_bank_total_assets_ew_quartile"]
 path = "./_output/bank_total_assets_ew_quartile.html"
 tags = [
     "banks",
@@ -225,7 +225,7 @@ Uses the same source data as Drechsler, Savov, and Schnabl (2017): the Call Repo
 [charts.bank_total_assets_vw_quartile]
 name = "Bank Total Assets by Size Quartile (Value-Weight)"
 description = "Asset-weighted average by size quartile. Each quartile contains about 25% of commercial bank assets."
-dataframe = "ftsfr_bank_total_assets_vw_quartile"
+depends_on = ["dataframe/ftsfr_bank_total_assets_vw_quartile"]
 path = "./_output/bank_total_assets_vw_quartile.html"
 tags = [
     "banks",

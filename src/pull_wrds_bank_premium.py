@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(1, "./src/")
 
 import pandas as pd
-import wrds
+from wrds_once import connection
 import chartbook
 
 BASE_DIR = chartbook.env.get_project_root()
@@ -18,7 +18,7 @@ WRDS_USERNAME = chartbook.env.get("WRDS_USERNAME")
 
 def pull_selected_premium_tables(wrds_username=WRDS_USERNAME):
     """Pull selected tables from WRDS Bank Regulatory Premium database."""
-    db = wrds.Connection(wrds_username=wrds_username)
+    db = connection(wrds_username)
 
     print("Pulling wrds_struct_rel_ultimate...")
     wrds_struct_rel_ultimate = db.get_table(
@@ -60,7 +60,6 @@ def pull_selected_premium_tables(wrds_username=WRDS_USERNAME):
     print("Pulling lei_successorentity...")
     lei_successorentity = db.get_table(library="bank", table="lei_successorentity")
 
-    db.close()
 
     selected_tables = {
         "wrds_struct_rel_ultimate": wrds_struct_rel_ultimate,

@@ -124,13 +124,14 @@ Effect on the last quarter, 2024Q1, in millions of dollars:
 ## Requirements
 
 - WRDS account with Bank Regulatory Premium access
-- Python 3.10+
+- Python 3.12, which uv installs if it is missing
 
 ## Setup
 
 1. Configure WRDS credentials in `~/.pgpass`
-2. Install dependencies: `pip install -r requirements.txt`
-3. Run pipeline: `doit`
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). On the first run it installs Python and every
+   package, at the versions in `uv.lock`
+3. Run pipeline: `uv run doit`
 
 ## Academic References
 
