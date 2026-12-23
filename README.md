@@ -119,7 +119,7 @@ Effect on the last quarter, 2024Q1, in millions of dollars:
 
 ## Tests
 
-`pytest tests` runs on invented numbers and needs no WRDS data.
+`uv run python -m pytest tests` runs on invented numbers and needs no WRDS data.
 
 ## Requirements
 
