@@ -2,6 +2,8 @@
 
 Quarterly total assets of US commercial banks, from 1976Q1 to 2024Q1, and the raw tables of the WRDS Bank Regulatory Premium database.
 
+**Replication.** The sample matches Table I, Panel D in Drechsler, Savov and Schnabl (2017): mean bank assets for 1994-2013 are $1,047 million here and $1,028 million in the paper (see the [replication notes](docs_src/replication_notes.md#which-filers-are-banks)).
+
 ## What you get
 
 | File in `_data/` | Content |
